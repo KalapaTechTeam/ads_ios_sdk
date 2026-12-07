@@ -33,13 +33,13 @@ Trong Xcode: **File → Add Package Dependencies…**, nhập URL:
 https://github.com/KalapaTechTeam/ads_ios_sdk
 ```
 
-Chọn **Dependency Rule: Up to Next Minor Version** từ `0.2.0`, rồi thêm product `KalapaAdsSDK` vào target của app.
+Chọn **Dependency Rule: Up to Next Minor Version** từ `0.2.1`, rồi thêm product `KalapaAdsSDK` vào target của app.
 
 Hoặc trong `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/KalapaTechTeam/ads_ios_sdk", .upToNextMinor(from: "0.2.0")),
+    .package(url: "https://github.com/KalapaTechTeam/ads_ios_sdk", .upToNextMinor(from: "0.2.1")),
 ],
 targets: [
     .target(name: "YourApp", dependencies: [
@@ -61,15 +61,15 @@ platform :ios, '15.1'
 
 target 'YourApp' do
   use_frameworks!
-  pod 'KalapaAdsSDK', :podspec => 'https://raw.githubusercontent.com/KalapaTechTeam/ads_ios_sdk/0.2.0/KalapaAdsSDK.podspec'
+  pod 'KalapaAdsSDK', :podspec => 'https://raw.githubusercontent.com/KalapaTechTeam/ads_ios_sdk/0.2.1/KalapaAdsSDK.podspec'
 end
 ```
 
-Rồi chạy `pod install`. **Cập nhật lên bản mới:** đổi `0.2.0` trong URL thành version mới rồi chạy `pod update KalapaAdsSDK`.
+Rồi chạy `pod install`. **Cập nhật lên bản mới:** đổi `0.2.1` trong URL thành version mới rồi chạy `pod update KalapaAdsSDK`.
 
 ### 2.3 Nâng cấp từ 0.1.x
 
-Bản 0.2.0 đổi API. Các chỗ cần sửa:
+Bản 0.2 đổi API. Các chỗ cần sửa:
 
 - `KalapaAds.initialize(config:)` → `let session = try KalapaAds.start(config)`, app tự giữ `session` ([mục 3](#3-khởi-tạo)).
 - `KalapaAdsConfig` → `AdsConfig`. `amount` là `Int64?` thay vì `String?`. Bỏ `miniAppURL`, `miniAppAllowedHosts`, `allowsInsecureURLs`; `requestTimeout` → `timeout`.
@@ -500,5 +500,6 @@ KLPInterstitialAd.load(with: "<ad unit id>", request: KLPRequest(), adType: "int
 
 | Version | Ngày | Thay đổi |
 |---|---|---|
+| 0.2.1 | 07/12/2026 | Sửa lỗi cài qua Swift Package Manager: template native thiếu icon và nhãn "Quảng cáo". Dùng bản này thay 0.2.0 |
 | 0.2.0 | 07/12/2026 | Cài qua Swift Package Manager. `AdsSession` thay `initialize`, `ClickAttribution` ký click cho MoneyIQ, `setPlacement`, kiểm tra profile, `baseUrl`/`count`/`timeout`. Xem [mục 2.3](#23-nâng-cấp-từ-01x) để nâng cấp |
 | 0.1.0 | 02/11/2026 | Bản đầu tiên: native ad (UIKit, SwiftUI), mini-app, `openMiniApp`, log lỗi, banner và interstitial |

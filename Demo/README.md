@@ -10,7 +10,7 @@ Yêu cầu: Xcode 16 trở lên.
 open Demo/KalapaAdsDemo.xcodeproj
 ```
 
-Lần mở đầu tiên Xcode tự tải package `KalapaAdsSDK` từ GitHub (bản `0.2.x` mới nhất).
+Lần mở đầu tiên Xcode tự tải package `KalapaAdsSDK` từ GitHub (bản `0.2.x` mới nhất, từ `0.2.1`).
 
 Chạy trên simulator không cần cấu hình gì thêm. Chạy trên máy thật thì vào target **KalapaAdsDemo → Signing & Capabilities**, chọn Team của anh/chị, và đổi Bundle Identifier nếu cần.
 

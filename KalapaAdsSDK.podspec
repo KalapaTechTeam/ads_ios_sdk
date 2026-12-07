@@ -5,7 +5,7 @@
 
 Pod::Spec.new do |s|
   s.name             = 'KalapaAdsSDK'
-  s.version          = '0.2.0'
+  s.version          = '0.2.1'
   s.summary          = 'Kalapa Ads SDK for iOS: banner, interstitial and native ads.'
   s.description      = <<-DESC
     Kalapa Ads SDK serves Kalapa Ads Network creatives in iOS apps: native ads for UIKit and
@@ -17,7 +17,7 @@ Pod::Spec.new do |s|
   s.author           = { 'Kalapa' => 'dev@kalapa.vn' }
   s.source           = {
     :http => "https://github.com/KalapaTechTeam/ads_ios_sdk/releases/download/#{s.version}/KalapaAdsSDK.xcframework.zip",
-    :sha256 => '0f2fe357832e6a61fa5d19e6fb17882ef54f09742c135446f4d9416c7c4c4783'
+    :sha256 => 'f3e2fb431f7b9626b1677582a9737adfb6daec5fb4c9144fce77ce56507a2241'
   }
 
   s.ios.deployment_target = '15.1'
