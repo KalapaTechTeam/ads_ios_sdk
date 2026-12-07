@@ -11,7 +11,14 @@ import KalapaAdsSDK
 /// A feed with a native ad in the middle, the way a SwiftUI host would embed it.
 struct SwiftUIDemoView: View {
 
-    @StateObject private var ad = NativeAdController(adUnitId: DemoSettings.current.nativeAdUnitIds[0])
+    @StateObject private var ad: NativeAdController
+
+    init() {
+        _ad = StateObject(wrappedValue: DemoAds.session.makeController(
+            adUnitId: DemoSettings.current.nativeAdUnitIds[0],
+            attribution: DemoSettings.current.clickAttribution
+        ))
+    }
 
     var body: some View {
         ScrollView {

@@ -8,14 +8,16 @@
 import KalapaAdsSDK
 import UIKit
 
-/// `KalapaAds.openMiniApp` with no ad on screen, as an app would call it after a notification tap.
+/// `AdsSession.openMiniApp` with no ad on screen, as an app would call it after a notification tap.
 final class MiniAppDemoViewController: UIViewController {
 
-    private static let notAllowedURL = "https://example.com/mini-app"
+    /// Refused in every build: the SDK opens only `https`.
+    private static let insecureURL = "http://uat.moneyiq.vn/mini-app"
+    /// Any `https` domain opens; there is no allow-list.
+    private static let otherDomainURL = "https://example.com/"
 
     private let stack = UIStackView()
     private let urlField = UITextField()
-    private let closeButtonSwitch = UISwitch()
     private let logTextView = UITextView()
     private var log: EventLog!
 
@@ -25,7 +27,7 @@ final class MiniAppDemoViewController: UIViewController {
         view.backgroundColor = UIColor(named: "Background")
         layout()
         log = EventLog(textView: logTextView)
-        log.add("ready", "URL mặc định: \(DemoSettings.current.miniAppURL ?? "chưa cấu hình")")
+        log.add("ready", "URL của app demo: \(DemoSettings.current.miniAppURL ?? "chưa cấu hình")")
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -57,18 +59,14 @@ final class MiniAppDemoViewController: UIViewController {
         urlField.autocorrectionType = .no
         urlField.clearButtonMode = .whileEditing
 
-        closeButtonSwitch.isOn = true
-        let switchRow = UIStackView(arrangedSubviews: [makeLabel("Nút Đóng của SDK", size: 14, weight: .medium), closeButtonSwitch])
-        switchRow.alignment = .center
-
         stack.addArrangedSubview(makeLabel("URL", size: 13, weight: .medium))
         stack.addArrangedSubview(urlField)
-        stack.addArrangedSubview(switchRow)
-        stack.addArrangedSubview(makeButton("Mở URL mặc định", action: #selector(didTapDefault)))
+        stack.addArrangedSubview(makeButton("Mở URL của app demo", action: #selector(didTapDefault)))
         stack.addArrangedSubview(makeButton("Mở URL đã nhập", action: #selector(didTapGivenURL)))
-        stack.addArrangedSubview(makeButton("Mở URL không được phép", action: #selector(didTapNotAllowed)))
+        stack.addArrangedSubview(makeButton("Mở domain khác (example.com)", action: #selector(didTapOtherDomain)))
+        stack.addArrangedSubview(makeButton("Mở URL http (bị từ chối)", action: #selector(didTapInsecure)))
         stack.addArrangedSubview(makeButton("Gửi thông báo mở URL đã nhập (sau 5 giây)", action: #selector(didTapNotify)))
-        let notifyNote = makeLabel("Gửi xong, có thể ở lại app, về màn hình chính hoặc vuốt tắt app rồi bấm thông báo. Ô URL để trống thì mở URL mặc định.", size: 12, weight: .regular)
+        let notifyNote = makeLabel("Gửi xong, có thể ở lại app, về màn hình chính hoặc vuốt tắt app rồi bấm thông báo. Ô URL để trống thì mở URL của app demo (Cài đặt). Nút Đóng của SDK chỉ hiện khi trang đang tải lần đầu và ở màn lỗi.", size: 12, weight: .regular)
         notifyNote.numberOfLines = 0
         notifyNote.textColor = UIColor(named: "TextSecondary")
         stack.addArrangedSubview(notifyNote)
@@ -109,7 +107,7 @@ final class MiniAppDemoViewController: UIViewController {
     }
 
     @objc private func didTapDefault() {
-        open(nil)
+        open(DemoSettings.current.miniAppURL.flatMap(URL.init(string:)))
     }
 
     @objc private func didTapGivenURL() {
@@ -121,19 +119,22 @@ final class MiniAppDemoViewController: UIViewController {
         open(url)
     }
 
-    @objc private func didTapNotAllowed() {
-        open(URL(string: Self.notAllowedURL))
+    @objc private func didTapOtherDomain() {
+        open(URL(string: Self.otherDomainURL))
+    }
+
+    @objc private func didTapInsecure() {
+        open(URL(string: Self.insecureURL))
     }
 
     @objc private func didTapNotify() {
         view.endEditing(true)
         let text = urlField.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let url = text.isEmpty ? nil : URL(string: text)
-        if !text.isEmpty, url == nil {
-            log.add("invalid", "Không đọc được URL đã nhập", tone: .failure)
+        guard let url = text.isEmpty ? DemoSettings.current.miniAppURL.flatMap(URL.init(string:)) : URL(string: text) else {
+            log.add("invalid", "Không đọc được URL", tone: .failure)
             return
         }
-        DemoNotifications.shared.schedule(url: url, showsCloseButton: closeButtonSwitch.isOn, after: 5) { [weak self] error in
+        DemoNotifications.shared.schedule(url: url, after: 5) { [weak self] error in
             if let error = error {
                 self?.log.add("notification", error, tone: .failure)
             } else {
@@ -142,22 +143,14 @@ final class MiniAppDemoViewController: UIViewController {
         }
     }
 
+    /// Events come back through the session's listener, `DemoNotifications`, which logs here.
     private func open(_ url: URL?) {
         view.endEditing(true)
-        log.add("open", url?.absoluteString ?? "URL mặc định", tone: .progress)
-        KalapaAds.openMiniApp(url: url, from: self, showsCloseButton: closeButtonSwitch.isOn) { [weak self] outcome in
-            self?.show(outcome)
+        guard let url = url else {
+            log.add("invalid", "Chưa có URL: nhập URL hoặc cấu hình trong Cài đặt", tone: .failure)
+            return
         }
-    }
-
-    private func show(_ outcome: MiniAppOutcome) {
-        switch outcome {
-        case .failed(let error):
-            log.add("failed", "\(error)", tone: .failure)
-        case .closed(let reason, let pageResult?):
-            log.add("closed", "\(reason.rawValue) · trang báo \(pageResult.rawValue)", tone: .success)
-        case .closed(let reason, nil):
-            log.add("closed", "\(reason.rawValue) · trang không báo kết quả", tone: .warning)
-        }
+        log.add("open", url.absoluteString, tone: .progress)
+        DemoAds.session.openMiniApp(url: url, attribution: DemoSettings.current.clickAttribution, from: self)
     }
 }

@@ -7,14 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		520BB1036F5EF2EEE07785E3 /* Pods_KalapaAdsDemo.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CE6E9B0A00B217377188C40F /* Pods_KalapaAdsDemo.framework */; };
+		A10000000000000000000020 /* KalapaAdsSDK in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000022 /* KalapaAdsSDK */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		1D804F34AE9D9D46730C36B5 /* Pods-KalapaAdsDemo.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-KalapaAdsDemo.debug.xcconfig"; path = "Target Support Files/Pods-KalapaAdsDemo/Pods-KalapaAdsDemo.debug.xcconfig"; sourceTree = "<group>"; };
 		A10000000000000000000001 /* KalapaAdsDemo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KalapaAdsDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		BC00C2BD20F6AAB69DCE097C /* Pods-KalapaAdsDemo.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-KalapaAdsDemo.release.xcconfig"; path = "Target Support Files/Pods-KalapaAdsDemo/Pods-KalapaAdsDemo.release.xcconfig"; sourceTree = "<group>"; };
-		CE6E9B0A00B217377188C40F /* Pods_KalapaAdsDemo.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_KalapaAdsDemo.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -32,37 +29,18 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				520BB1036F5EF2EEE07785E3 /* Pods_KalapaAdsDemo.framework in Frameworks */,
+				A10000000000000000000020 /* KalapaAdsSDK in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		05F14C66D8ECD26BAC383533 /* Frameworks */ = {
-			isa = PBXGroup;
-			children = (
-				CE6E9B0A00B217377188C40F /* Pods_KalapaAdsDemo.framework */,
-			);
-			name = Frameworks;
-			sourceTree = "<group>";
-		};
-		159508CC978DD87050BB8A52 /* Pods */ = {
-			isa = PBXGroup;
-			children = (
-				1D804F34AE9D9D46730C36B5 /* Pods-KalapaAdsDemo.debug.xcconfig */,
-				BC00C2BD20F6AAB69DCE097C /* Pods-KalapaAdsDemo.release.xcconfig */,
-			);
-			path = Pods;
-			sourceTree = "<group>";
-		};
 		A10000000000000000000004 = {
 			isa = PBXGroup;
 			children = (
 				A10000000000000000000002 /* KalapaAdsDemo */,
 				A10000000000000000000005 /* Products */,
-				159508CC978DD87050BB8A52 /* Pods */,
-				05F14C66D8ECD26BAC383533 /* Frameworks */,
 			);
 			sourceTree = "<group>";
 		};
@@ -81,11 +59,9 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = A10000000000000000000010 /* Build configuration list for PBXNativeTarget "KalapaAdsDemo" */;
 			buildPhases = (
-				4E1B822293D56B6C7974DD01 /* [CP] Check Pods Manifest.lock */,
 				A10000000000000000000007 /* Sources */,
 				A10000000000000000000003 /* Frameworks */,
 				A10000000000000000000008 /* Resources */,
-				FD4C6FB50AB8FE49C57C6948 /* [CP] Copy Pods Resources */,
 			);
 			buildRules = (
 			);
@@ -95,6 +71,9 @@
 				A10000000000000000000002 /* KalapaAdsDemo */,
 			);
 			name = KalapaAdsDemo;
+			packageProductDependencies = (
+				A10000000000000000000022 /* KalapaAdsSDK */,
+			);
 			productName = KalapaAdsDemo;
 			productReference = A10000000000000000000001 /* KalapaAdsDemo.app */;
 			productType = "com.apple.product-type.application";
@@ -118,6 +97,9 @@
 			);
 			mainGroup = A10000000000000000000004;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				A10000000000000000000021 /* XCRemoteSwiftPackageReference "ads_ios_sdk" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A10000000000000000000005 /* Products */;
 			projectDirPath = "";
@@ -138,48 +120,6 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
-/* Begin PBXShellScriptBuildPhase section */
-		4E1B822293D56B6C7974DD01 /* [CP] Check Pods Manifest.lock */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-				"${PODS_PODFILE_DIR_PATH}/Podfile.lock",
-				"${PODS_ROOT}/Manifest.lock",
-			);
-			name = "[CP] Check Pods Manifest.lock";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-				"$(DERIVED_FILE_DIR)/Pods-KalapaAdsDemo-checkManifestLockResult.txt",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
-			showEnvVarsInLog = 0;
-		};
-		FD4C6FB50AB8FE49C57C6948 /* [CP] Copy Pods Resources */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-KalapaAdsDemo/Pods-KalapaAdsDemo-resources-${CONFIGURATION}-input-files.xcfilelist",
-			);
-			name = "[CP] Copy Pods Resources";
-			outputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-KalapaAdsDemo/Pods-KalapaAdsDemo-resources-${CONFIGURATION}-output-files.xcfilelist",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-KalapaAdsDemo/Pods-KalapaAdsDemo-resources.sh\"\n";
-			showEnvVarsInLog = 0;
-		};
-/* End PBXShellScriptBuildPhase section */
-
 /* Begin PBXSourcesBuildPhase section */
 		A10000000000000000000007 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -189,6 +129,17 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		A10000000000000000000021 /* XCRemoteSwiftPackageReference "ads_ios_sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/KalapaTechTeam/ads_ios_sdk";
+			requirement = {
+				kind = upToNextMinorVersion;
+				minimumVersion = 0.2.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCBuildConfiguration section */
 		A10000000000000000000012 /* Debug */ = {
@@ -230,7 +181,6 @@
 		};
 		A10000000000000000000014 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 1D804F34AE9D9D46730C36B5 /* Pods-KalapaAdsDemo.debug.xcconfig */;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -254,7 +204,6 @@
 		};
 		A10000000000000000000015 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = BC00C2BD20F6AAB69DCE097C /* Pods-KalapaAdsDemo.release.xcconfig */;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -298,6 +247,15 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A10000000000000000000022 /* KalapaAdsSDK */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10000000000000000000021 /* XCRemoteSwiftPackageReference "ads_ios_sdk" */;
+			productName = KalapaAdsSDK;
+		};
+/* End XCSwiftPackageProductDependency section */
+
 	};
 	rootObject = A10000000000000000000009 /* Project object */;
 }

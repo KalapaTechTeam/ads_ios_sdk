@@ -19,12 +19,14 @@ final class DemoAdSlotView: UIView {
     }
 
     let adView = NativeAdView()
+    let number: Int
     let adUnitId: String
     private let titleLabel = UILabel()
     private let statusLabel = UILabel()
     private var adHeightConstraint: NSLayoutConstraint!
 
     init(number: Int, adUnitId: String) {
+        self.number = number
         self.adUnitId = adUnitId
         super.init(frame: .zero)
         backgroundColor = UIColor(named: "Card")

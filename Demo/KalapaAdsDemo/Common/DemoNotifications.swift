@@ -11,7 +11,7 @@ import UserNotifications
 
 /// Sends a local notification that opens a mini-app when tapped, so the notification flow can be tried
 /// with the app open, in the background or killed. Installed at launch: a tap that launches the app is
-/// delivered before any screen exists.
+/// delivered before any screen exists. Also the session's mini-app listener, where `openMiniApp` reports.
 @MainActor
 final class DemoNotifications: NSObject {
 
@@ -19,7 +19,6 @@ final class DemoNotifications: NSObject {
 
     private enum Key {
         static let url = "mini_app_url"
-        static let showsCloseButton = "shows_close_button"
     }
 
     /// The Mini-app screen's log while it is on screen; otherwise outcomes show as an alert.
@@ -29,8 +28,7 @@ final class DemoNotifications: NSObject {
         UNUserNotificationCenter.current().delegate = self
     }
 
-    /// `url` `nil` opens `KalapaAdsConfig.miniAppURL`.
-    func schedule(url: URL?, showsCloseButton: Bool, after delay: TimeInterval, completion: @escaping (String?) -> Void) {
+    func schedule(url: URL, after delay: TimeInterval, completion: @escaping (String?) -> Void) {
         let center = UNUserNotificationCenter.current()
         center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
             guard granted else {
@@ -41,7 +39,7 @@ final class DemoNotifications: NSObject {
             content.title = "Kalapa Ads"
             content.body = "Bấm để mở mini-app"
             content.sound = .default
-            content.userInfo = [Key.url: url?.absoluteString ?? "", Key.showsCloseButton: showsCloseButton]
+            content.userInfo = [Key.url: url.absoluteString]
             let request = UNNotificationRequest(
                 identifier: UUID().uuidString,
                 content: content,
@@ -54,18 +52,14 @@ final class DemoNotifications: NSObject {
     }
 
     private func open(_ userInfo: [AnyHashable: Any]) {
-        let url = (userInfo[Key.url] as? String).flatMap { $0.isEmpty ? nil : URL(string: $0) }
-        let showsCloseButton = userInfo[Key.showsCloseButton] as? Bool ?? true
-        report("notification", "Bấm thông báo, mở \(url?.absoluteString ?? "URL mặc định")", .progress)
-        // `from: nil`: the SDK finds the screen itself, which is what a cold launch tests.
-        KalapaAds.openMiniApp(url: url, from: nil, showsCloseButton: showsCloseButton) { [weak self] outcome in
-            switch outcome {
-            case .failed(let error):
-                self?.report("failed", "\(error)", .failure)
-            case .closed(let reason, let pageResult):
-                self?.report("closed", "\(reason.rawValue) · \(pageResult?.rawValue ?? "trang không báo kết quả")", .success)
-            }
+        guard let url = (userInfo[Key.url] as? String).flatMap(URL.init(string:)) else { return }
+        report("notification", "Bấm thông báo, mở \(url.absoluteString)", .progress)
+        // The app picks the screen to present from; the SDK never looks one up.
+        guard let presenter = Self.topmost else {
+            report("failed", "Chưa có màn hình để mở mini-app", .failure)
+            return
         }
+        DemoAds.session.openMiniApp(url: url, attribution: DemoSettings.current.clickAttribution, from: presenter)
     }
 
     private func report(_ tag: String, _ message: String, _ tone: DemoTone) {
@@ -89,6 +83,24 @@ final class DemoNotifications: NSObject {
             top = presented
         }
         return top
+    }
+}
+
+extension DemoNotifications: MiniAppEventListener {
+    /// Only `openMiniApp` events, which have no ad; the ad screens log their own through the controller.
+    func miniApp(didReceive event: MiniAppEvent) {
+        switch event {
+        case .opened(nil, let sessionId):
+            report("opened", sessionId, .progress)
+        case .openFailed(nil, let error):
+            report("failed", "\(error)", .failure)
+        case .closed(nil, _, let reason, let result?):
+            report("closed", "\(reason.rawValue) · trang báo \(result.rawValue)", .success)
+        case .closed(nil, _, let reason, nil):
+            report("closed", "\(reason.rawValue) · trang không báo kết quả", .success)
+        default:
+            break
+        }
     }
 }
 

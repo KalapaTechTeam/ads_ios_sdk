@@ -14,9 +14,9 @@ Mọi lỗi đều là `KLPAdError`. Mã lỗi (`code`) giống nhau trên iOS, 
 | Tình huống | Kênh nhận | Giá trị |
 |---|---|---|
 | Load native ad | `NativeAdControllerDelegate.nativeAdController(_:didFinishLoading:)`, hoặc `controller.state` | `.noFill` hoặc `.failed(KLPAdError)` |
-| User bấm ad nhưng mini-app không mở được | `NativeAdControllerDelegate.nativeAdController(_:didReceive:)` và `KalapaAds.miniAppListener` | `MiniAppEvent.openFailed(adId:error:)` |
-| Gọi `KalapaAds.openMiniApp` | `completion` | `MiniAppOutcome.failed(KLPAdError)` |
-| Mọi log của SDK | `KalapaAdsConfig.logHandler` | xem [mục 4](#4-log) |
+| User bấm ad nhưng mini-app không mở được | `NativeAdControllerDelegate.nativeAdController(_:didReceive:)` và `AdsSession.miniAppListener` | `MiniAppEvent.openFailed(adId:error:)` |
+| Gọi `AdsSession.openMiniApp` | `AdsSession.miniAppListener` | `MiniAppEvent.openFailed(adId: nil, error:)` |
+| Mọi log của SDK | `AdsConfig.logHandler` | xem [mục 4](#4-log) |
 
 ```swift
 func nativeAdController(_ controller: NativeAdController, didFinishLoading result: NativeAdLoadResult) {
@@ -52,9 +52,10 @@ func nativeAdController(_ controller: NativeAdController, didFinishLoading resul
 
 | Mã | Khi nào | App nên làm gì |
 |---|---|---|
-| `NOT_INITIALIZED` | Gọi `load()` hoặc `openMiniApp` trước `KalapaAds.initialize(config:)` | Lỗi tích hợp: gọi `initialize` một lần lúc khởi động app |
+| `INVALID_CONFIG` | `KalapaAds.start` ném lỗi này khi config sai: `baseUrl` không phải `https`, `count` ngoài 1…50, `timeout` ngoài 1…120 giây. `field` là tên tham số sai | Lỗi tích hợp: sửa config |
+| `SESSION_CLOSED` | Gọi `load()` trên controller, hoặc `openMiniApp`, sau khi session đã `close()` | Lỗi tích hợp: dùng controller của session đang chạy. Sau khi đổi user, tạo lại controller từ session mới |
 | `NETWORK_ERROR` | Mất mạng, không kết nối được server | Ẩn slot. Có thể load lại khi có mạng |
-| `TIMEOUT` | Server không trả lời trong `KalapaAdsConfig.requestTimeout` (mặc định 10 giây) | Ẩn slot |
+| `TIMEOUT` | Load không xong trong `AdsConfig.timeout` (mặc định 15 giây) | Ẩn slot |
 | `HTTP_ERROR` | Server trả mã ngoài 2xx; xem `httpStatus` | Ẩn slot. Nếu là 4xx liên tục thì kiểm tra lại `adUnitId` |
 | `PARSE_ERROR` | Body không phải JSON, hoặc thiếu mảng `ads` | Ẩn slot, báo team Kalapa |
 | `NO_VALID_CREATIVE` | Server có trả ad, nhưng mọi ad đều sai dữ liệu. Lý do từng ad nằm trong `rejections` | Ẩn slot, báo team Kalapa kèm `rejections` |
@@ -84,17 +85,17 @@ Những mã này không bao giờ trả trực tiếp cho app, mà nằm trong `
 
 | Mã | Khi nào | App nên làm gì |
 |---|---|---|
-| `MINIAPP_INVALID_URL` | Ad flow: `target_url` còn placeholder lạ như `{ref}` (placeholder `placement={placement}` được SDK tự bỏ). `openMiniApp`: không truyền URL và config không có `miniAppURL`, hoặc host của URL không nằm trong `miniAppURL` / `miniAppAllowedHosts` | Ad flow: báo team Kalapa. `openMiniApp`: kiểm tra config |
+| `MINIAPP_INVALID_URL` | URL không phải `https` (ở mọi bản build, kể cả Debug), không có host, hoặc còn placeholder lạ như `{ref}` (placeholder `placement={placement}` được SDK tự bỏ). Ad flow: lỗi ở `target_url`. `openMiniApp`: lỗi ở URL app truyền vào | Ad flow: báo team Kalapa. `openMiniApp`: sửa URL |
 | `MINIAPP_ALREADY_OPEN` | Đang có một mini-app mở, vì mỗi lúc chỉ mở được một mini-app | Chờ mini-app hiện tại đóng (`.closed`) rồi mở lại |
-| `MINIAPP_PRESENTATION_FAILED` | Không present được màn hình mini-app. Các trường hợp: không có window đang active (app ở background); view controller dùng để present đang bị dismiss; hoặc view controller đó không nằm trong window nên iOS từ chối present | Mở lại khi app đang active. Với `openMiniApp`, truyền `presenter` đang hiển thị trên màn hình |
+| `MINIAPP_PRESENTATION_FAILED` | Không present được màn hình mini-app. Các trường hợp: view của ad chưa nằm trong window; view controller dùng để present đang bị dismiss; hoặc view controller đó không nằm trong window nên iOS từ chối present. SDK không tự tìm màn hình khác | Mở lại khi app đang active. Với `openMiniApp`, truyền view controller đang hiển thị trên màn hình |
 
-Khi user bấm ad mà mini-app không mở được, ad vẫn ở trên màn hình. Lưu ý: hiện SDK **vẫn tính 1 click** cho lần bấm đó.
+Khi user bấm ad mà mini-app không mở được, ad vẫn ở trên màn hình. Nếu lỗi là `MINIAPP_ALREADY_OPEN`, lần bấm đó không tính click. Các lỗi khác vẫn tính 1 click.
 
 ---
 
 ## 3. Mini-app đóng
 
-Mini-app đóng không phải lỗi. App nhận `MiniAppEvent.closed` (ad flow) hoặc `MiniAppOutcome.closed` (`openMiniApp`), kèm `reason`:
+Mini-app đóng không phải lỗi. App nhận `MiniAppEvent.closed` (`adId = nil` nếu mở bằng `openMiniApp`), kèm `reason`:
 
 | `reason` | Ý nghĩa |
 |---|---|
@@ -112,7 +113,7 @@ Mini-app đóng không phải lỗi. App nhận `MiniAppEvent.closed` (ad flow) 
 ### 4.1 Nhận log trong app
 
 ```swift
-KalapaAds.initialize(config: KalapaAdsConfig(
+let session = try KalapaAds.start(AdsConfig(
     userId: "...",
     logHandler: { level, action, screenId, data, metadata in
         // Gọi trên main thread, với mọi mức log.
@@ -144,8 +145,8 @@ Payload (mỗi request là một mảng một phần tử):
   "data": { "ad_unit_id": "be9abee4-…", "error_code": "NO_VALID_CREATIVE",
             "rejections": ["0:INVALID_URL(target_url)", "1:SLOT_TOO_SMALL"] },
   "metadata": { "timestamp": "1761730000123", "os_platform": "iOS", "os_version": "18.1",
-                "device_model": "iPhone15,2", "device_brand": "Apple", "sdk_version": "0.1.0",
-                "device_id": "<identifierForVendor>", "user_agent": "Kalapa-iOS/0.1.0" }
+                "device_model": "iPhone15,2", "device_brand": "Apple", "sdk_version": "0.2.0",
+                "device_id": "<identifierForVendor>", "user_agent": "Kalapa-iOS/0.2.0" }
 }]
 ```
 
@@ -158,11 +159,13 @@ Payload (mỗi request là một mảng một phần tử):
 | `AD_LOAD_FAILED` | ERROR | `NATIVE_AD` | Load ad lỗi (mọi mã ở mục 2.1) | `ad_unit_id`, `error_code`, `http_status`?, `field`?, `rejections`? |
 | `AD_NO_FILL` | DEBUG | `NATIVE_AD` | Không có ad (không gửi server) | `ad_unit_id` |
 | `AD_SLOT_TOO_SMALL` | WARNING | `NATIVE_AD` | Slot co lại nhỏ hơn template sau khi ad đã hiện | `ad_unit_id`, `ad_id`, `ad_size`, `slot_size` (dạng `320x80`) |
-| `AD_EVENT_DROPPED` | WARNING | `NATIVE_AD` | Backend từ chối event display/click (4xx); event bị bỏ | `event_type`, `ad_id`, `ad_unit_id`, `http_status`? |
+| `AD_EVENT_DROPPED` | WARNING | `NATIVE_AD` | Event display/click bị bỏ: backend từ chối (4xx, `reason=rejected`), hoặc lỗi tạm thời (5xx, mất mạng) cả 4 lần gửi (`reason=retries_exhausted`) | `event_type`, `ad_id`, `ad_unit_id`, `reason`, `http_status`? |
 | `MINIAPP_OPEN_FAILED` | ERROR | `MINI_APP` | Không mở được mini-app (mục 2.3) | `error_code`, `flow` (`ad`/`direct`), `ad_id`?, `reason`? (`no_url`, `host_not_allowed`) |
 | `MINIAPP_LOAD_FAILED` | ERROR | `MINI_APP` | Trang mini-app load lỗi; user thấy màn hình thử lại | `error_domain`, `error_code` (mã `NSError`), `host`? |
 | `MINIAPP_CRASHED` | ERROR | `MINI_APP` | WebKit kill trang (thiếu bộ nhớ, crash); user thấy màn hình thử lại | `host`? |
 | `MINIAPP_NAVIGATION_BLOCKED` | WARNING | `MINI_APP` | Trang điều hướng sang scheme không được phép | `scheme`, `host`? |
+| `CLICK_ATTRIBUTION_DROPPED` | WARNING | `MINI_APP` | `ClickAttribution` sai (`source` không khớp `^[a-z0-9_-]{1,64}$` hoặc key rỗng) nên bị bỏ: URL không được ký. Ghi lúc `makeController` hoặc mỗi lần `openMiniApp` | `field` (`source`, `signing_key` hoặc cả hai); không có key |
+| `PROFILE_FIELD_DROPPED` | WARNING | `MINI_APP` | Một field profile trong `AdsConfig` sai quy tắc nên không được gắn vào URL mini-app. Ghi một lần cho mỗi field, lúc `KalapaAds.start` | `field` (`user_id`, `full_name`, `phone_number`, `amount`, `period`); không có giá trị |
 
 Dấu `?` nghĩa là chỉ có khi có giá trị.
 

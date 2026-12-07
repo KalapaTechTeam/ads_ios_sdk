@@ -18,83 +18,134 @@ Mã lỗi và log: [docs/ERRORS.md](docs/ERRORS.md).
 |---|---|
 | iOS | 15.1 trở lên |
 | Swift | 5.9 trở lên |
-| Cài đặt | CocoaPods |
-| Framework hệ thống | UIKit, WebKit, SwiftUI, Combine (CocoaPods tự link) |
+| Cài đặt | Swift Package Manager (khuyên dùng) hoặc CocoaPods |
+| Framework hệ thống | UIKit, WebKit, SwiftUI, Combine (tự link) |
 
 ## 2. Cài đặt
 
-Thêm vào `Podfile`:
+SDK được phát hành dạng binary (`KalapaAdsSDK.xcframework` kèm `KalapaAdsSDK.bundle`) trên [GitHub](https://github.com/KalapaTechTeam/ads_ios_sdk/releases). Khi build, Xcode (SPM) hoặc CocoaPods tự copy `KalapaAdsSDK.bundle` (giao diện các template, màn mini-app, privacy manifest) vào app; app không cần làm gì thêm.
+
+### 2.1 Swift Package Manager (khuyên dùng)
+
+Trong Xcode: **File → Add Package Dependencies…**, nhập URL:
+
+```
+https://github.com/KalapaTechTeam/ads_ios_sdk
+```
+
+Chọn **Dependency Rule: Up to Next Minor Version** từ `0.2.0`, rồi thêm product `KalapaAdsSDK` vào target của app.
+
+Hoặc trong `Package.swift`:
+
+```swift
+dependencies: [
+    .package(url: "https://github.com/KalapaTechTeam/ads_ios_sdk", .upToNextMinor(from: "0.2.0")),
+],
+targets: [
+    .target(name: "YourApp", dependencies: [
+        .product(name: "KalapaAdsSDK", package: "ads_ios_sdk"),
+    ]),
+]
+```
+
+Khi SDK còn ở `0.x`, bản minor mới (`0.3.0`) có thể đổi API, nên dùng **Up to Next Minor**, không dùng Up to Next Major.
+
+**Cập nhật lên bản mới:** Xcode → **File → Packages → Update to Latest Package Versions**, hoặc sửa version trong dependency rule.
+
+### 2.2 CocoaPods
+
+CocoaPods trunk đã ngừng nhận bản mới từ 02/12/2026, nên `pod 'KalapaAdsSDK', '~> 0.2'` không tìm thấy bản `0.2.0` trở đi. Trỏ thẳng tới podspec trên GitHub, theo đúng version cần dùng:
 
 ```ruby
 platform :ios, '15.1'
 
 target 'YourApp' do
   use_frameworks!
-  pod 'KalapaAdsSDK', '~> 0.1'
+  pod 'KalapaAdsSDK', :podspec => 'https://raw.githubusercontent.com/KalapaTechTeam/ads_ios_sdk/0.2.0/KalapaAdsSDK.podspec'
 end
 ```
 
-Rồi chạy:
+Rồi chạy `pod install`. **Cập nhật lên bản mới:** đổi `0.2.0` trong URL thành version mới rồi chạy `pod update KalapaAdsSDK`.
 
-```bash
-pod repo update
-pod install
-```
+### 2.3 Nâng cấp từ 0.1.x
 
-SDK được phát hành dạng binary (`KalapaAdsSDK.xcframework` kèm `KalapaAdsSDK.bundle`) trên [GitHub](https://github.com/KalapaTechTeam/ads_ios_sdk/releases). Khi build, CocoaPods tự copy `KalapaAdsSDK.bundle` (giao diện các template, màn mini-app, privacy manifest) vào app; app không cần làm gì thêm.
+Bản 0.2.0 đổi API. Các chỗ cần sửa:
 
-**Cập nhật lên bản mới:**
-
-```bash
-pod repo update
-pod update KalapaAdsSDK
-```
-
-**Gặp lỗi `Unable to find a specification for KalapaAdsSDK`:** máy chưa có danh sách pod mới nhất. Chạy `pod repo update` rồi `pod install` lại.
+- `KalapaAds.initialize(config:)` → `let session = try KalapaAds.start(config)`, app tự giữ `session` ([mục 3](#3-khởi-tạo)).
+- `KalapaAdsConfig` → `AdsConfig`. `amount` là `Int64?` thay vì `String?`. Bỏ `miniAppURL`, `miniAppAllowedHosts`, `allowsInsecureURLs`; `requestTimeout` → `timeout`.
+- `NativeAdController(adUnitId:)` → `session.makeController(adUnitId:)`.
+- `KalapaAds.openMiniApp(...)` → `session.openMiniApp(url:from:)`: luôn truyền URL và màn hình để present; kết quả báo về `session.miniAppListener`.
+- `MiniAppEvent.adId` là `String?`: `nil` với mini-app mở bằng `openMiniApp`.
 
 ## 3. Khởi tạo
 
-Gọi `KalapaAds.initialize` **một lần**, ngay khi app khởi động. Config được giữ cố định trong suốt vòng đời process, và các lần gọi sau đều bị bỏ qua.
+Gọi `KalapaAds.start` với config của user hiện tại. Hàm trả về một `AdsSession`: **app tự giữ session này** trong suốt thời gian hiển thị ad, SDK không giữ hộ. Controller, mini-app và event đều đi qua session.
 
 ```swift
 import KalapaAdsSDK
 
-func application(_ application: UIApplication,
-                 didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-    KalapaAds.initialize(config: KalapaAdsConfig(
-        userId: "001094018640",
-        fullName: "Nguyễn Văn A",
-        phoneNumber: "0965234589",
-        amount: "50000000",
-        period: "12",
-        miniAppURL: URL(string: "https://moneyiq.vn/mini-app"),
-        logHandler: { level, action, screenId, data, metadata in
-            print("[KalapaAds] \(level.stringValue) \(action) @\(screenId) \(data)")
-        }
-    ))
-    return true
+final class AppAds {
+    static let shared = AppAds()
+    private(set) var session: AdsSession?
+
+    /// Gọi khi user đăng nhập, hoặc lúc app khởi động nếu đã có user.
+    @MainActor
+    func start(for user: User) throws {
+        session?.close()
+        session = try KalapaAds.start(AdsConfig(
+            userId: user.idCardNumber,
+            fullName: user.fullName,
+            phoneNumber: user.phone,
+            amount: 50000000,
+            period: "12",
+            logHandler: { level, action, screenId, data, metadata in
+                print("[KalapaAds] \(level.stringValue) \(action) @\(screenId) \(data)")
+            }
+        ))
+    }
+
+    /// Gọi khi user đăng xuất.
+    @MainActor
+    func stop() {
+        session?.close()
+        session = nil
+    }
 }
 ```
 
-### `KalapaAdsConfig`
+**Đổi user (đăng xuất rồi đăng nhập user khác):** gọi `close()` trên session cũ rồi `start` session mới với config của user mới. Config của một session không đổi được.
+
+`close()`:
+- dispose mọi controller của session; request load đang chạy bị huỷ và không gọi callback nữa;
+- đóng mini-app do session này mở, với `reason = HOST_DISMISS`;
+- dừng gửi event. Event chưa gửi được giữ lại trên máy và được session sau gửi tiếp.
+
+Sau `close()`, gọi `load()` trên controller của session trả `.failed(SESSION_CLOSED)`; gọi `openMiniApp` thì `miniAppListener` nhận `.openFailed(adId: nil, error: SESSION_CLOSED)`.
+
+Gọi `start` nhiều lần sẽ tạo nhiều session độc lập, mỗi session một hàng đợi event riêng. Dù có bao nhiêu session, mỗi lúc chỉ mở được một mini-app.
+
+### `AdsConfig`
 
 Mọi tham số đều không bắt buộc.
 
 | Tham số | Kiểu | Mặc định | Ý nghĩa |
 |---|---|---|---|
 | `userId` | `String?` | `nil` | Số CCCD của user (`id_card_number`). Dùng `String` để giữ số 0 ở đầu |
-| `fullName` | `String?` | `nil` | Họ tên. Bị bỏ nếu chứa một trong các ký tự `!@#$%^*(` |
+| `fullName` | `String?` | `nil` | Họ tên. Chỉ gồm chữ (có dấu), khoảng trắng và `'` `.` `-`, ví dụ `"Nguyễn Văn A"`, `"O'Neil-Smith Jr."`. Có số hoặc ký tự khác thì bị bỏ |
 | `phoneNumber` | `String?` | `nil` | Số điện thoại |
-| `amount` | `String?` | `nil` | Số tiền vay mong muốn |
-| `period` | `String?` | `nil` | Kỳ hạn vay (tháng), là số nguyên dương như `"12"`. Giá trị khác bị bỏ |
-| `miniAppURL` | `URL?` | `nil` | Mini-app mặc định cho `openMiniApp`, xem [mục 6.3](#63-mở-mini-app-không-qua-ad-ví-dụ-từ-thông-báo). Ngoài production thì dùng URL UAT |
-| `miniAppAllowedHosts` | `Set<String>` | `[]` | Các host khác mà `openMiniApp` được mở, ngoài host của `miniAppURL` |
-| `requestTimeout` | `TimeInterval` | `10` | Thời gian chờ tối đa khi load ad (giây) |
+| `amount` | `Int64?` | `nil` | Số tiền vay mong muốn (VND), từ `0` trở lên. Số âm bị bỏ |
+| `period` | `String?` | `nil` | Kỳ hạn vay (tháng), từ `"1"` đến `"999"`, không có số 0 ở đầu. Giá trị khác bị bỏ |
+| `baseUrl` | `URL` | `https://ads.kalapa.vn` | Server quảng cáo, dùng cho cả load ad và gửi event. Phải là `https` ở mọi bản build. Để test UAT thì truyền URL UAT |
+| `count` | `Int` | `10` | Số ad xin mỗi lần load, từ 1 đến 50 |
+| `timeout` | `TimeInterval` | `15` | Thời gian tối đa cho một lần load ad (giây), từ 1 đến 120. Quá thời gian thì load trả `TIMEOUT` |
 | `idGenerator` | `(() -> String)?` | `nil` | Hàm tạo id riêng cho event và phiên hiển thị. Không truyền thì SDK tự tạo |
-| `allowsInsecureURLs` | `Bool` | `false` | Cho phép ad và mini-app dùng `http://`. Chỉ có tác dụng ở bản Debug |
 | `logHandler` | `KLPAdLogHandler?` | `nil` | Nhận mọi log của SDK, xem [mục 7](#7-log-và-lỗi) |
 
-`userId`, `fullName`, `phoneNumber`, `amount` và `period` được gắn vào URL mini-app để user không phải nhập lại. Field nào để `nil` hoặc rỗng thì SDK không gửi field đó.
+`baseUrl` không phải `https`, `count` ngoài 1…50 hoặc `timeout` ngoài 1…120 giây thì `KalapaAds.start` ném `KLPAdError` mã `INVALID_CONFIG`, với `field` là tên tham số sai.
+
+`userId`, `fullName`, `phoneNumber`, `amount` và `period` được gắn vào URL mini-app để user không phải nhập lại. Field nào để `nil` thì SDK không gửi field đó. Field có giá trị sai (chuỗi rỗng, hoặc sai quy tắc trong bảng) cũng không được gửi: `KalapaAds.start` vẫn chạy bình thường, SDK chỉ ghi log `WARNING` `PROFILE_FIELD_DROPPED` với tên field, không ghi giá trị.
+
+SDK chỉ dùng `https`, ở mọi bản build (cả Debug): `baseUrl`, `target_url` của ad và URL truyền vào `openMiniApp`. Môi trường test dùng URL UAT `https`.
 
 ---
 
@@ -104,15 +155,22 @@ Mỗi vị trí đặt ad cần hai thứ:
 - `NativeAdController`: giữ trạng thái và dữ liệu của ad.
 - `NativeAdView`: view hiển thị ad.
 
-**App giữ controller** (ví dụ trong view controller của màn hình). View có thể bị tạo lại, ví dụ khi cell được tái sử dụng, nhưng controller thì phải giữ nguyên.
+Controller được tạo từ session: `session.makeController(adUnitId:)`. **App giữ controller** (ví dụ trong view controller của màn hình). View có thể bị tạo lại, ví dụ khi cell được tái sử dụng, nhưng controller thì phải giữ nguyên.
 
 ```swift
 import KalapaAdsSDK
 
 final class HomeViewController: UIViewController {
 
-    private let adController = NativeAdController(adUnitId: "<ad unit id>")
+    private let adController: NativeAdController
     private let adView = NativeAdView()
+
+    init(adsSession: AdsSession) {
+        adController = adsSession.makeController(adUnitId: "<ad unit id>")
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -178,6 +236,7 @@ Template giãn ra theo chiều rộng của view và giữ nguyên chiều cao.
 | `load(datasetId:)` | Load hoặc load lại ad. Load lại sẽ kết thúc phiên hiển thị hiện tại. `datasetId` chỉ dùng khi Kalapa yêu cầu |
 | `dispose()` | Khi bỏ hẳn vị trí ad. Gọi nhiều lần cũng không sao. Sau `dispose()`, các lần gọi `load()` đều không có tác dụng |
 | `setVisibleRatio(_:)` | Khi app biết rõ hơn SDK phần ad đang hiển thị (0...1), ví dụ ad bị UI của app che. Truyền `nil` để SDK tự đo lại |
+| `setPlacement(_:)` | Đặt tên vị trí của ad trong app, ví dụ `"home"`. Giá trị được trả lại trong `info.placement` của các event delegate xảy ra sau đó. Không được gắn vào URL mini-app, không gửi về Kalapa. Truyền `nil` để xoá |
 
 `controller.state` có các giá trị `idle`, `loading`, `ready(NativeAd)`, `noFill`, `failed(KLPAdError)`, `hidden` (user đã đóng), `disposed`.
 
@@ -195,6 +254,8 @@ Mọi hàm đều không bắt buộc và đều được gọi trên main threa
 | `didRequestInfo(_:)` | User bấm nhãn "Quảng cáo" |
 | `didReceive(_ miniAppEvent:)` | Mini-app mở được, mở lỗi, hoặc đã đóng, xem [mục 6](#6-mini-app) |
 
+`NativeAdEventInfo` gồm `adId`, `adUnitId`, `displaySessionId` và `placement` (giá trị `setPlacement` lúc event xảy ra, `nil` nếu chưa đặt).
+
 SDK tự gửi event display/click về Kalapa. App không cần gọi API nào.
 
 ### Trong `UITableView` / `UICollectionView`
@@ -210,7 +271,11 @@ import KalapaAdsSDK
 import SwiftUI
 
 struct FeedView: View {
-    @StateObject private var ad = NativeAdController(adUnitId: "<ad unit id>")
+    @StateObject private var ad: NativeAdController
+
+    init(adsSession: AdsSession) {
+        _ad = StateObject(wrappedValue: adsSession.makeController(adUnitId: "<ad unit id>"))
+    }
 
     var body: some View {
         ScrollView {
@@ -239,14 +304,16 @@ User bấm ad thì SDK tự mở mini-app toàn màn hình, app không cần là
 
 | Tham số | Lấy từ |
 |---|---|
-| `user_id`, `full_name`, `phone_number`, `amount`, `period` | `KalapaAdsConfig` |
-| `source` | Bundle ID của app, bỏ các phần `com` và `vn`. Ví dụ `com.kalapa.icallme` thành `kalapa.icallme`. App không cần config |
+| `user_id`, `full_name`, `phone_number`, `amount`, `period` | `AdsConfig` của session |
+| `source`, `click_id`, `click_sig` | `ClickAttribution` truyền vào `makeController` (mục 6.5) |
+
+SDK bỏ `placement={placement}` khỏi `target_url`. Nếu `target_url` đã có sẵn một trong các tham số trên, SDK xoá bản có sẵn rồi thêm giá trị của mình vào cuối, nên mỗi tham số chỉ xuất hiện một lần. Các tham số khác của `target_url` giữ nguyên. `openMiniApp(url:)` cũng tạo URL theo đúng các bước này.
 
 Mỗi lúc chỉ mở được một mini-app.
 
 ### 6.2 Theo dõi mini-app
 
-Mini-app mở từ ad báo về qua `NativeAdControllerDelegate.didReceive(_ miniAppEvent:)`. Nếu muốn nhận ở một chỗ duy nhất cho mọi vị trí ad, dùng `KalapaAds.miniAppListener`:
+Mini-app mở từ ad báo về qua `NativeAdControllerDelegate.didReceive(_ miniAppEvent:)`. `AdsSession.miniAppListener` nhận event của mọi vị trí ad của session, và là nơi duy nhất nhận event của `openMiniApp` (mục 6.3), với `adId = nil`:
 
 ```swift
 final class MiniAppTracker: MiniAppEventListener {
@@ -260,51 +327,53 @@ final class MiniAppTracker: MiniAppEventListener {
 }
 
 // Giữ tham chiếu mạnh tới tracker; listener là weak.
-KalapaAds.miniAppListener = tracker
+session.miniAppListener = tracker
 ```
 
-`reason` cho biết mini-app đóng vì sao: `CALLBACK` (trang tự đóng), `CLOSE_BUTTON`, `BACK_AT_ROOT` (vuốt back ở trang đầu), `HOST_DISMISS`. `result` (`SUCCESS`, `FAILURE`, `CANCEL`, `CLOSE`) chỉ có khi `reason` là `CALLBACK`. Đây là điều trang báo lại, không phải xác nhận nghiệp vụ từ backend.
+`reason` cho biết mini-app đóng vì sao: `CALLBACK` (trang tự đóng bằng cách điều hướng tới `kalapaads://v1/close?flow_id=...&nonce=...`, `kalapaads://adclose?type=close_ad` hoặc `los-miniapp://success|failure|cancel|close`), `CLOSE_BUTTON`, `BACK_AT_ROOT` (vuốt back ở trang đầu), `HOST_DISMISS`. `result` (`SUCCESS`, `FAILURE`, `CANCEL`, `CLOSE`) chỉ có khi `reason` là `CALLBACK`. Đây là điều trang báo lại, không phải xác nhận nghiệp vụ từ backend.
 
-### Nút đóng của SDK (`showsCloseButton`)
+### Nút đóng của SDK
 
-Màn mini-app có thể hiện thêm nút × của SDK ở góc trên bên phải, đè lên trang web.
+Màn mini-app hiện nút × của SDK ở góc trên bên phải, đè lên trang web, giống nhau khi mở từ ad (6.1) và khi mở bằng `openMiniApp` (6.3):
 
-| Cách mở | Nút × của SDK | Đổi được không |
-|---|---|---|
-| User bấm ad (6.1) | **Không có** | Không |
-| `KalapaAds.openMiniApp` (6.3) | **Có**, mặc định `showsCloseButton: true` | Có: truyền `showsCloseButton: false` để tắt |
+| Lúc | Nút × của SDK |
+|---|---|
+| Đang tải trang đầu tiên | Hiện |
+| Trang đã tải xong | Ẩn: trang tự có header và nút đóng |
+| Màn lỗi (mất mạng, trang lỗi, trang bị crash) | Hiện, cho tới khi bấm "Thử lại" và trang tải xong |
 
-Không có nút × thì user vẫn đóng mini-app được bằng:
+Bấm nút × thì mini-app đóng với `reason = CLOSE_BUTTON`. App không bật tắt được nút này.
+
+Khi nút × đã ẩn, user đóng mini-app bằng:
 - nút đóng hoặc nút hoàn tất của chính trang (trang gọi callback, `reason = CALLBACK`);
 - vuốt từ mép trái màn hình khi đang ở trang đầu tiên (`reason = BACK_AT_ROOT`). Ở các trang sau, vuốt từ mép trái là quay lại trang trước.
 
 Mini-app không đóng được bằng cách vuốt xuống.
 
-Nếu trang đã có nút đóng riêng ở góc trên bên phải (ví dụ trang MoneyIQ), hãy truyền `showsCloseButton: false`, nếu không hai nút sẽ đè lên nhau.
-
 ### 6.3 Mở mini-app không qua ad (ví dụ từ thông báo)
 
 ```swift
-KalapaAds.openMiniApp(url: nil, from: nil, showsCloseButton: true) { outcome in
-    switch outcome {
-    case .failed(let error):
-        print(error)                              // xem docs/ERRORS.md, mục 2.3
-    case .closed(let reason, let pageResult):
-        print(reason, pageResult as Any)
-    }
-}
+session.openMiniApp(url: URL(string: "https://moneyiq.vn/mini-app")!, from: viewController)
 ```
 
 | Tham số | Ý nghĩa |
 |---|---|
-| `url` | Trang cần mở. `nil` thì mở `KalapaAdsConfig.miniAppURL` |
-| `from` | View controller dùng để present. `nil` thì SDK tự tìm màn hình trên cùng |
-| `showsCloseButton` | Mặc định `true`: hiện nút × của SDK ở góc trên bên phải. Truyền `false` nếu trang đã có nút đóng riêng ở vị trí đó. Xem [Nút đóng của SDK](#nút-đóng-của-sdk-showsclosebutton) |
-| `completion` | Gọi đúng một lần trên main thread: `.failed` nếu không mở được, `.closed` sau khi màn hình đã đóng |
+| `url` | Trang cần mở, bắt buộc. Domain nào cũng được, miễn là URL `https` hợp lệ. SDK không có URL mặc định |
+| `from` | View controller của app dùng để present. SDK present từ màn hình đang được present trên cùng của nó, và không tự tìm màn hình trong window của app |
 
-**Giới hạn host:** host của `url` phải trùng host của `miniAppURL`, hoặc nằm trong `miniAppAllowedHosts`. Nếu không, SDK trả `MINIAPP_INVALID_URL` và không mở. Quy định này để dữ liệu cá nhân trong config (số CCCD, số điện thoại…) không bị gửi sang trang lạ.
+URL được tạo giống luồng ad (mục 6.1): thêm `user_id`, `full_name`, `phone_number`, `amount`, `period` từ `AdsConfig`. Vì SDK không giới hạn domain, app chỉ truyền URL của trang mình tin cậy.
 
-Luồng này không gửi event về `miniAppListener`, cũng không gửi về backend quảng cáo.
+Kết quả báo về `session.miniAppListener` (mục 6.2), với `adId = nil`:
+
+| Event | Khi nào |
+|---|---|
+| `.openFailed(nil, MINIAPP_INVALID_URL)` | URL không phải `https` hoặc không hợp lệ |
+| `.openFailed(nil, MINIAPP_ALREADY_OPEN)` | Đang có mini-app khác mở |
+| `.openFailed(nil, MINIAPP_PRESENTATION_FAILED)` | Không present được từ `from` (ví dụ màn đó đang bị dismiss) |
+| `.openFailed(nil, SESSION_CLOSED)` | Session đã `close()` |
+| `.opened(nil, sessionId)`, rồi `.closed(nil, sessionId, reason, result)` | Mở được, rồi đóng |
+
+`attribution` (không bắt buộc) ký URL như mục 6.5, mỗi lần gọi một `click_id` mới. Luồng này không gửi event về backend quảng cáo, kể cả CLICK.
 
 ### 6.4 Mở mini-app khi user bấm thông báo
 
@@ -319,7 +388,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
 
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        KalapaAds.initialize(config: KalapaAdsConfig(miniAppURL: URL(string: "https://moneyiq.vn/mini-app")))
+        try? AppAds.shared.start(for: currentUser)          // AppAds: xem mục 3
         UNUserNotificationCenter.current().delegate = self
         return true
     }
@@ -327,12 +396,16 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
-        // "mini_app_url" là khóa do app tự đặt trong payload thông báo; không có thì mở miniAppURL.
+        // "mini_app_url" là khóa do app tự đặt trong payload thông báo.
         let url = (response.notification.request.content.userInfo["mini_app_url"] as? String)
             .flatMap(URL.init(string:))
         Task { @MainActor in
-            KalapaAds.openMiniApp(url: url, from: nil) { outcome in
-                if case .failed(let error) = outcome { print(error) }
+            // Màn hình gốc của app; SDK present từ màn đang được present trên cùng của nó.
+            let root = UIApplication.shared.connectedScenes
+                .compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }
+                .first
+            if let url = url, let root = root {
+                AppAds.shared.session?.openMiniApp(url: url, from: root)   // kết quả về miniAppListener
             }
             completionHandler()
         }
@@ -340,9 +413,27 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
 }
 ```
 
-Truyền `from: nil` để SDK tự present mini-app lên màn hình đang được đưa lên foreground. Cách này chạy được cả khi app đang mở, đang ở background, hoặc vừa khởi động từ thông báo.
+App truyền màn hình gốc của window đang hiển thị. Cách này chạy được cả khi app đang mở, đang ở background, hoặc vừa khởi động từ thông báo.
 
 ---
+
+### 6.5 Ký click cho MoneyIQ (`ClickAttribution`)
+
+MoneyIQ cấp cho mỗi đối tác một `source` và một signing key. Truyền cặp này cho các vị trí ad dẫn về MoneyIQ và cho `openMiniApp`, để MoneyIQ biết click đến từ app của bạn:
+
+```swift
+let attribution = ClickAttribution(source: "<source>", signingKey: keyFromYourBackend)
+let controller = session.makeController(adUnitId: "<ad unit id>", attribution: attribution)
+session.openMiniApp(url: url, attribution: attribution, from: viewController)
+```
+
+- Mỗi lần user bấm ad (hoặc mỗi lần gọi `openMiniApp`), SDK sinh một `click_id` mới (UUID v4 chữ thường) và thêm `source`, `click_id`, `click_sig` vào cuối URL, sau các tham số profile. `click_sig` là HMAC-SHA256 của `click_id` với key. `click_id`, `click_sig` có sẵn trong URL luôn bị xoá; `source` có sẵn bị thay.
+- Event CLICK gửi về Kalapa mang thêm `click_id` (cùng giá trị trong URL) và `source`. Chữ ký và key không bao giờ được gửi.
+- `source` phải khớp `^[a-z0-9_-]{1,64}$` (chữ thường) và key không rỗng. Sai thì SDK bỏ cả attribution, URL không được ký, không báo lỗi ra app, chỉ ghi log `WARNING` `CLICK_ATTRIBUTION_DROPPED`.
+- Không truyền `attribution` thì không ký, và `source` có sẵn trong URL được giữ nguyên.
+- Key không xuất hiện trong log, event hay `description` (`ClickAttribution(source: <source>, signingKey: ***)`). URL trong log có `click_sig=***`.
+
+Nên lấy key từ backend của bạn lúc chạy, không hard-code trong app.
 
 ## 7. Log và lỗi
 
@@ -364,7 +455,7 @@ Log từ mức `INFO` trở lên được gửi về hệ thống log của Kala
 
 ## 8. Banner và interstitial (định dạng cũ)
 
-Đây là quảng cáo HTML chuyển sang từ KalapaScoreSDK. Hai định dạng này không cần gọi `KalapaAds.initialize`.
+Đây là quảng cáo HTML chuyển sang từ KalapaScoreSDK. Hai định dạng này không cần `AdsSession`.
 
 **Banner:**
 
@@ -397,8 +488,9 @@ KLPInterstitialAd.load(with: "<ad unit id>", request: KLPRequest(), adType: "int
 
 ## 9. Checklist trước khi release
 
-- [ ] Gọi `KalapaAds.initialize` một lần trong `didFinishLaunching`.
-- [ ] `miniAppURL` trỏ tới URL production, không phải UAT.
+- [ ] Gọi `KalapaAds.start` khi có user và giữ `AdsSession` trả về. Khi user đăng xuất hoặc đổi user, gọi `close()` rồi `start` lại với config mới.
+- [ ] URL truyền vào `openMiniApp` là URL production `https`, không phải UAT.
+- [ ] Ad unit dẫn về MoneyIQ và `openMiniApp` tới MoneyIQ đều được truyền `ClickAttribution` với `source` và key production, key lấy từ backend.
 - [ ] `NativeAdView` có kích thước ít nhất bằng template (320×80 hoặc 320×250).
 - [ ] Ẩn slot khi nhận `.noFill`, `.failed` hoặc `didRequestClose`.
 - [ ] Giữ `NativeAdController` theo vị trí đặt ad, không theo view hay cell. Gọi `dispose()` khi bỏ vị trí ad.
@@ -408,4 +500,5 @@ KLPInterstitialAd.load(with: "<ad unit id>", request: KLPRequest(), adType: "int
 
 | Version | Ngày | Thay đổi |
 |---|---|---|
+| 0.2.0 | 07/12/2026 | Cài qua Swift Package Manager. `AdsSession` thay `initialize`, `ClickAttribution` ký click cho MoneyIQ, `setPlacement`, kiểm tra profile, `baseUrl`/`count`/`timeout`. Xem [mục 2.3](#23-nâng-cấp-từ-01x) để nâng cấp |
 | 0.1.0 | 02/11/2026 | Bản đầu tiên: native ad (UIKit, SwiftUI), mini-app, `openMiniApp`, log lỗi, banner và interstitial |

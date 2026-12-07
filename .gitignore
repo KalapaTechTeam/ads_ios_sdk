@@ -4,3 +4,5 @@ DerivedData/
 build/
 Demo/Pods/
 Demo/*.xcworkspace
+.swiftpm/
+Package.resolved

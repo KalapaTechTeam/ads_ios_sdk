@@ -72,8 +72,10 @@ final class NativeDemoViewController: UIViewController {
         slots = (1...placementCount).map { DemoAdSlotView(number: $0, adUnitId: adUnitIds[($0 - 1) % adUnitIds.count]) }
         controllers = slots.map { slot in
             slotsStack.addArrangedSubview(slot)
-            let controller = NativeAdController(adUnitId: slot.adUnitId)
+            let controller = DemoAds.session.makeController(adUnitId: slot.adUnitId, attribution: settings.clickAttribution)
             controller.delegate = self
+            // Comes back in every delegate event below; never in the mini-app URL.
+            controller.setPlacement("native_\(slot.number)")
             slot.adView.controller = controller
             return controller
         }
@@ -160,7 +162,7 @@ extension NativeDemoViewController: NativeAdControllerDelegate {
 
     func nativeAdController(_ controller: NativeAdController, didRecordImpression info: NativeAdEventInfo) {
         guard let (number, _) = slot(for: controller) else { return }
-        log.add("impression", "#\(number) ad \(info.adId.shortId)", tone: .success)
+        log.add("impression", "#\(number) ad \(info.adId.shortId) · placement \(info.placement ?? "-")", tone: .success)
     }
 
     func nativeAdController(_ controller: NativeAdController, didRecordViewableImpression info: NativeAdEventInfo) {
@@ -170,7 +172,7 @@ extension NativeDemoViewController: NativeAdControllerDelegate {
 
     func nativeAdController(_ controller: NativeAdController, didClick info: NativeAdEventInfo) {
         guard let (number, _) = slot(for: controller) else { return }
-        log.add("click", "#\(number) \(controller.ad?.targetURL.absoluteString ?? info.adId)", tone: .progress)
+        log.add("click", "#\(number) placement \(info.placement ?? "-") · \(controller.ad?.targetURL.absoluteString ?? info.adId)", tone: .progress)
     }
 
     func nativeAdController(_ controller: NativeAdController, didRequestClose info: NativeAdEventInfo) {
